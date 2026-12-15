@@ -44,15 +44,18 @@ class GSTIngestionReader:
             lower_path = self.filepath.lower()
             if lower_path.endswith(('.xlsx', '.xls')):
                 xl = pd.ExcelFile(self.filepath)
-                results['sheet_names'] = xl.sheet_names
-                results['file_readable'] = True
-                if not xl.sheet_names:
-                    results['empty_file'] = True
-                    self.errors.append("The Excel workbook contains no sheets.")
-                    return results
-                if not self.sheet_name:
-                    self.sheet_name = xl.sheet_names[0]
-                results['selected_sheet'] = self.sheet_name
+                try:
+                    results['sheet_names'] = xl.sheet_names
+                    results['file_readable'] = True
+                    if not xl.sheet_names:
+                        results['empty_file'] = True
+                        self.errors.append("The Excel workbook contains no sheets.")
+                        return results
+                    if not self.sheet_name:
+                        self.sheet_name = xl.sheet_names[0]
+                    results['selected_sheet'] = self.sheet_name
+                finally:
+                    xl.close()
             elif lower_path.endswith('.csv'):
                 results['file_readable'] = True
                 results['selected_sheet'] = 'N/A'

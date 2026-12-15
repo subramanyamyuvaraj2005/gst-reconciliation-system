@@ -44,9 +44,10 @@ class GSTNormalizer:
         if not val or str(val).strip() == '':
             return None, ['Missing Date']
         raw_date = str(val).strip()
-        if re.fullmatch(r'\d{5,7}', raw_date):
+        serial_match = re.fullmatch(r'(\d{5,7})(?:\.0+)?', raw_date)
+        if serial_match:
             try:
-                excel_serial = int(raw_date)
+                excel_serial = int(serial_match.group(1))
                 if 1 <= excel_serial <= 2958465:
                     parsed_date = (datetime(1899, 12, 30) + __import__('datetime').timedelta(days=excel_serial)).strftime('%Y-%m-%d')
                     return parsed_date, []
