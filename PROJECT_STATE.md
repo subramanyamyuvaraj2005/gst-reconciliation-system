@@ -42,3 +42,8 @@ Run `python -m unittest discover -s tests -v` for the complete suite. Provider c
 - Vendor review groups exceptions by GSTIN and separates missing, timing and duplicate counts.
 - Export choices include tax differences, missing invoices, duplicate invoices and vendor follow-up reports.
 - Special Cases and technical evidence remain secondary navigation/workspaces.
+
+## Final Verification
+- Complete regression suite: 144 tests.
+- CA product helper tests cover accountant-facing exception labels, vendor grouping and source evidence.
+- Browser verification covers clean and data-quality runs, exceptions, vendors, timing, follow-up and exports.
