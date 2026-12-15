@@ -119,7 +119,7 @@ class TestInvestigationUIPhaseF(unittest.TestCase):
                 app.session_state.investigation_events[-1].event_type,
             )
             self.assertFalse(app.exception)
-            app.radio(key="nav_page").set_value("Audit Proof & Exports").run()
+            app.radio(key="nav_page").set_value("Audit / Working Paper").run()
             self.assertFalse(app.exception)
             self.assertTrue(any(
                 button.label == "Download Investigation Audit"

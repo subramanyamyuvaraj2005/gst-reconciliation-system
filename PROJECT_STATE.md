@@ -33,3 +33,12 @@ Run `python -m unittest discover -s tests -v` for the complete suite. Provider c
 - Reconciliation now verifies both PR and GSTR-2B taxable totals during its tie-out.
 - Test exports use temporary files rather than overwriting repository fixtures.
 - Python bytecode caches are excluded from source control.
+
+## CA Product Workflow
+- Primary upload workflow uses one obvious RECONCILE action and real processing stages.
+- The reconciliation overview shows records received, matched, needs attention, tax differences, missing PR and missing GSTR-2B counts.
+- Exception groups use accountant-facing categories.
+- Reconciliation drill-down includes source file, source row and matched GSTR-2B evidence where applicable.
+- Vendor review groups exceptions by GSTIN and separates missing, timing and duplicate counts.
+- Export choices include tax differences, missing invoices, duplicate invoices and vendor follow-up reports.
+- Special Cases and technical evidence remain secondary navigation/workspaces.
