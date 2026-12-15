@@ -1479,6 +1479,10 @@ def render_period_timing(state):
     st.info(
         "Period indicators help organise review only. They are not a determination of tax-credit eligibility."
     )
+    valid_period = re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", period.strip()) is not None
+    if not valid_period:
+        st.error("Enter a filing period in YYYY-MM format (month 01–12).")
+        return
     tracker = PeriodTracker(current_filing_period=period)
     rows = []
     for record in result["reconciled_records"]:

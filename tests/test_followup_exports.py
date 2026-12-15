@@ -94,8 +94,9 @@ class TestFollowupAndExports(unittest.TestCase):
                 '_metadata': self.meta('PR_1')
             }
         }
-        project_dir = os.path.dirname(os.path.dirname(__file__))
-        csv_path = os.path.join(project_dir, 'test_data', 'test_audit_export.csv')
+        fd, csv_path = tempfile.mkstemp(suffix='.csv')
+        os.close(fd)
+        self.addCleanup(lambda: os.path.exists(csv_path) and os.unlink(csv_path))
         chk = self.export_engine.write_csv(csv_path, [rec])
         self.assertIsNotNone(chk)
         self.assertTrue(len(chk) == 64) # SHA256 character length check

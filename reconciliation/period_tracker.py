@@ -13,7 +13,9 @@ class PeriodTracker:
             return None
         m = re.match(r'^(\d{4})[-/]\??(\d{2})', date_str.strip())
         if m:
-            return int(m.group(1)), int(m.group(2))
+            year, month = int(m.group(1)), int(m.group(2))
+            if 1 <= month <= 12:
+                return year, month
         return None
 
     def compute_month_diff(self, p1: str, p2: str) -> int:

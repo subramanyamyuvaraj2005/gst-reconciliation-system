@@ -1,4 +1,5 @@
 import os
+import csv
 import pandas as pd
 from decimal import Decimal, InvalidOperation
 from typing import Dict, List, Any, Tuple, Optional
@@ -101,10 +102,33 @@ class GSTIngestionReader:
             if lower_path.endswith(('.xlsx', '.xls')):
                 df = pd.read_excel(self.filepath, sheet_name=self.sheet_name, dtype=str)
             else:
+                encoding = None
+                for candidate in ('utf-8-sig', 'utf-8', 'cp1252'):
+                    try:
+                        with open(self.filepath, 'r', encoding=candidate, newline='') as handle:
+                            sample = handle.read(8192)
+                        encoding = candidate
+                        break
+                    except UnicodeDecodeError:
+                        continue
+                if encoding is None:
+                    raise UnicodeDecodeError('csv', b'', 0, 1, 'Unsupported text encoding')
+
+                delimiter = ','
                 try:
-                    df = pd.read_csv(self.filepath, dtype=str, encoding='utf-8-sig')
-                except UnicodeDecodeError:
-                    df = pd.read_csv(self.filepath, dtype=str, encoding='utf-8')
+                    dialect = csv.Sniffer().sniff(
+                        sample,
+                        delimiters=',;\t|',
+                    )
+                    delimiter = dialect.delimiter
+                except csv.Error:
+                    delimiter = ','
+                df = pd.read_csv(
+                    self.filepath,
+                    dtype=str,
+                    encoding=encoding,
+                    sep=delimiter,
+                )
         except Exception as e:
             self.errors.append(f"Error reading data block: {str(e)}")
             return []

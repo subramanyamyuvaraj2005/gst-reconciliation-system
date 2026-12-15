@@ -44,6 +44,14 @@ class GSTNormalizer:
         if not val or str(val).strip() == '':
             return None, ['Missing Date']
         raw_date = str(val).strip()
+        if re.fullmatch(r'\d{5,7}', raw_date):
+            try:
+                excel_serial = int(raw_date)
+                if 1 <= excel_serial <= 2958465:
+                    parsed_date = (datetime(1899, 12, 30) + __import__('datetime').timedelta(days=excel_serial)).strftime('%Y-%m-%d')
+                    return parsed_date, []
+            except (ValueError, OverflowError):
+                pass
         # Support common formats
         formats = ['%Y-%m-%d', '%d-%m-%Y', '%d/%m/%Y', '%Y/%m/%d', '%d-%b-%Y', '%d-%B-%Y']
         parsed_date = None

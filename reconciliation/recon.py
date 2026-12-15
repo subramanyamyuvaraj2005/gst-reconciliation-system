@@ -203,6 +203,16 @@ class ReconEngine:
         if sum_reconciled_pr_taxable != pr_input_totals['taxable_value']:
             raise ValueError("INTERNAL_MATH_TIE_OUT_FAILURE: Total PR taxable values mismatch during reconciliation.")
 
+        sum_reconciled_gstr_taxable = Decimal('0')
+        for item in reconciled_records:
+            if item['source_type'] == 'GSTR2B':
+                sum_reconciled_gstr_taxable += Decimal(str(item['record_details'].get('taxable_value') or '0'))
+            elif item['matched_row_id'] is not None:
+                matched_gstr = matched_by_gstr[item['matched_row_id']]['gstr_record']
+                sum_reconciled_gstr_taxable += Decimal(str(matched_gstr.get('taxable_value') or '0'))
+        if sum_reconciled_gstr_taxable != gstr_input_totals['taxable_value']:
+            raise ValueError("INTERNAL_MATH_TIE_OUT_FAILURE: Total GSTR-2B taxable values mismatch during reconciliation.")
+
         # Confirm unique routing
         unique_pr_check = set()
         unique_gstr_check = set()
