@@ -1,0 +1,8 @@
+run_id,rule_version,row_id,source_file,source_row,raw_gstin,normalized_gstin,raw_invoice_number,normalized_invoice_number,document_type,invoice_date,taxable_amount,cgst,sgst,igst,match_status,primary_bucket,secondary_flags,explanation,review_status
+,1.0.0,PR_clean_pr_recon.csv_Default_2,clean_pr_recon.csv,2,,27AAAAA1111A1Z1,,INV-100,Invoice,2023-10-01,15000.00,1350.00,1350.00,0.00,EXACT_MATCH,MATCHED,,Exact match found in GSTR-2B.,CLEAN
+,1.0.0,PR_clean_pr_recon.csv_Default_3,clean_pr_recon.csv,3,,27BBBBB2222B2Z2,,INV-200,Invoice,2023-10-02,25000.00,2250.00,2250.00,0.00,EXACT_MATCH,MATCHED,,Exact match found in GSTR-2B.,CLEAN
+,1.0.0,PR_mixed_pr_recon.csv_Default_2,mixed_pr_recon.csv,2,,27AAAAA1111A1Z1,,INV-TIME,Invoice,2023-10-01,5000.00,450.00,450.00,0.00,TIMING_MATCH,TIMING_DIFFERENCE,,Valid invoice matched but carries timing differences.,NEEDS_REVIEW
+,1.0.0,PR_exception_pr_recon.csv_Default_3,exception_pr_recon.csv,3,,27BBBBB2222B2Z2,,INV-VARIANCE,Invoice,2023-10-10,100.00,9.00,9.00,0.00,PARTIAL_MATCH,PARTIAL_MATCH,,Exceeds standard tolerances.,NEEDS_REVIEW
+,1.0.0,PR_duplicate_pr_recon.csv_Default_2,duplicate_pr_recon.csv,2,,27AAAAA1111A1Z1,,INV-DUP-01,Invoice,2023-10-01,200.00,18.00,18.00,0.00,EXACT_MATCH,MATCHED,,Exact match found in GSTR-2B.,CLEAN
+,1.0.0,PR_duplicate_pr_recon.csv_Default_3,duplicate_pr_recon.csv,3,,27AAAAA1111A1Z1,,INV-DUP-01,Invoice,2023-10-01,200.00,18.00,18.00,0.00,NO_MATCH,NO_MATCH,,No matching invoice found in GSTR-2B.,NEEDS_REVIEW
+,1.0.0,PR_fail_pr_recon.csv_Default_2,fail_pr_recon.csv,2,,INVALIDGSTIN,,,Invoice,2023-10-01,5000.00,450.00,450.00,0.00,NO_MATCH,NO_MATCH,,No matching invoice found in GSTR-2B.,NEEDS_REVIEW

@@ -1,0 +1,2 @@
+run_id,rule_version,row_id,source_file,source_row,raw_gstin,normalized_gstin,raw_invoice_number,normalized_invoice_number,document_type,invoice_date,taxable_amount,cgst,sgst,igst,match_status,primary_bucket,secondary_flags,explanation,review_status
+,1.0.0,PR_1,file_A.csv,1,"'=HYPERLINK(""http://malicious.link"", ""27AAAAA1111A1Z1"")",27AAAAA1111A1Z1,'+INV-123,INV-100,Invoice,2023-10-01,0.00,0.00,0.00,0.00,UNMATCHED,MATCHED,,,CLEAN

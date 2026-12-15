@@ -1,0 +1,27 @@
+# Project State - GST Reconciliation System
+
+## Module Status
+- Ingestion: CSV and Excel ingestion with column alias mapping.
+- Normalization: GSTIN, invoice, date, and decimal normalization.
+- Matching: exact, normalized, tolerance, timing, ambiguity, and unmatched routing.
+- Reconciliation: bucketed reconciliation and input/output tie-outs.
+- IMS & Period / Timing Tracker: period and IMS-state logic.
+- Explanation Engine: rule-based explanations.
+- Vendor Follow-Up Engine: discrepancy follow-up grouping and draft generation.
+- Audit-Proof Export Engine: escaped CSV export and SHA-256 manifest.
+- UI: CA-facing Streamlit application using only session/user-uploaded records, with an explicit upload flow, run completeness checks, prioritized review, human-readable reconciliation details, and dedicated exceptions, special cases, timing, follow-up, and audit/export workspaces.
+- AI investigation scaffolding: deterministic case/evidence contracts, a case-scoped provider interface, an offline test mock, an optional loopback-only Ollama adapter (default model `gemma2:2b`), a deterministic evidence-grounding verifier, explicit per-case orchestration, immutable run-scoped audit events, an Exceptions-page investigation panel, and a separate formula-escaped investigation audit CSV. AI remains disabled by default; local Ollama requires an explicit per-run opt-in and an explicit investigation click. Audit history is session-only and is cleared on reset or run change.
+
+## Production Data Rule
+The application does not load demo, fixture, or test GST records at startup.
+All reconciliation state is in the active Streamlit session and is cleared by reset.
+
+## Matching / Scope Notes
+- Invoice separators and surrounding whitespace are normalized for matching; leading zeros are preserved. For example, `0002` and `2` are distinct identifiers.
+- Current uploads support Purchase Register and GSTR-2B files in CSV/XLSX/XLS formats.
+- Vendor names, Cess, GSTR-1, and GSTR-3B are not part of the current required-field mapping.
+- Period/IMS indicators are review aids and do not determine statutory ITC eligibility.
+- Session data is not persisted after the active application session ends.
+
+## Verification Status
+Run `python -m unittest discover -s tests -v` for the complete suite. Provider contract tests run offline with mocked Ollama HTTP responses. The optional Phase C live smoke test reached `gemma2:2b` through `http://127.0.0.1:11434` and passed structured-response and evidence-reference validation. Phase D's deterministic verifier uses no second model; it validates case/run identity, cited evidence, concrete values, direct contradictions, and unsafe actions. It conservatively marks claims that cannot be directly grounded as partially verified and always requires human review. Phase E adds a service boundary that records sanitized provider/verifier outcomes without modifying reconciliation data, plus immutable append-only audit tuples scoped to one run. Phase F adds a stable-source-row investigation selection, explicit local-provider opt-in, plain-text findings/evidence rendering, human-review acknowledgement, and run-reset cleanup. Phase G adds a separate current-run-only investigation audit CSV, without changing reconciliation export contracts. Phase H's final complete suite reports 124 passing tests. The live `gemma2:2b` investigation at `http://127.0.0.1:11434` succeeded on the existing missing-invoice case in 60.58 seconds: the structured response and evidence references passed Phase B validation, the deterministic verifier returned `INSUFFICIENT_EVIDENCE`, and reconciliation/matching snapshots remained unchanged. Ollama logs showed the earlier timeouts were CPU-bound prefill/generation: the original request evaluated 3,308 prompt tokens and generated at about 3.9 tokens/second; reducing the missing-data payload to three relevant evidence items and bounding concise output allowed completion. The app uses an explicit 180-second local timeout and the provider caps generation at 512 tokens; AI remains opt-in and local-only.
