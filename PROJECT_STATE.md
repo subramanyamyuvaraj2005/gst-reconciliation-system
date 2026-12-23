@@ -9,12 +9,14 @@
 - Explanation Engine: rule-based explanations.
 - Vendor Follow-Up Engine: discrepancy follow-up grouping and draft generation.
 - Audit-Proof Export Engine: escaped CSV export and SHA-256 manifest.
-- UI: CA-facing Streamlit application using only session/user-uploaded records, with an explicit upload flow, run completeness checks, prioritized review, human-readable reconciliation details, and dedicated exceptions, special cases, timing, follow-up, and audit/export workspaces.
+- UI: CA-facing Streamlit application with an explicit upload flow and an opt-in synthetic-data demo. Both use the same reconciliation pipeline and session-backed Overview, exceptions, special cases, timing, vendor follow-up, and audit/export workspaces.
 - AI investigation scaffolding: deterministic case/evidence contracts, a case-scoped provider interface, an offline test mock, an optional loopback-only Ollama adapter (default model `gemma2:2b`), a deterministic evidence-grounding verifier, explicit per-case orchestration, immutable run-scoped audit events, an Exceptions-page investigation panel, and a separate formula-escaped investigation audit CSV. AI remains disabled by default; local Ollama requires an explicit per-run opt-in and an explicit investigation click. Audit history is session-only and is cleared on reset or run change.
 
 ## Production Data Rule
-The application does not load demo, fixture, or test GST records at startup.
-All reconciliation state is in the active Streamlit session and is cleared by reset.
+The application does not load demo, fixture, or test GST records at startup. The
+recruiter demo loads only the bundled synthetic sample files after an explicit
+user action. All reconciliation state is in the active Streamlit session and is
+cleared by reset.
 
 ## Matching / Scope Notes
 - Invoice separators and surrounding whitespace are normalized for matching; leading zeros are preserved. For example, `0002` and `2` are distinct identifiers.
@@ -35,6 +37,9 @@ Run `python -m unittest discover -s tests -v` for the complete suite. Provider c
 - Python bytecode caches are excluded from source control.
 
 ## CA Product Workflow
+- The Overview offers a one-click synthetic sample reconciliation; uploading user files remains available as a separate workflow.
+- Demo inputs are documented in `test_data/DEMO_DATASET.md` and retain source-file and row lineage through evidence review and exports.
+- Workspace navigation uses human-readable labels for Vendor Follow-up and Audit Proof & Exports.
 - Primary upload workflow uses one obvious RECONCILE action and real processing stages.
 - The reconciliation overview shows records received, matched, needs attention, tax differences, missing PR and missing GSTR-2B counts.
 - Exception groups use accountant-facing categories.
@@ -44,6 +49,6 @@ Run `python -m unittest discover -s tests -v` for the complete suite. Provider c
 - Special Cases and technical evidence remain secondary navigation/workspaces.
 
 ## Final Verification
-- Complete regression suite: 144 tests.
+- Complete regression suite: 148 tests, including one-click demo, deterministic sample results, source evidence, vendor follow-up, exports, and upload UI regression coverage.
 - CA product helper tests cover accountant-facing exception labels, vendor grouping and source evidence.
 - Browser verification covers clean and data-quality runs, exceptions, vendors, timing, follow-up and exports.

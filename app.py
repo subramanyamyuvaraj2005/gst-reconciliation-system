@@ -72,18 +72,22 @@ PAGES = [
     "Overview",
     "Reconciliation",
     "Exceptions",
-    "Vendors",
-    "Timing & Period",
-    "Follow-up",
-    "Audit / Working Paper",
     "Special Cases",
+    "Timing & Period",
+    "Vendors",
+    "Vendor Follow-up",
+    "Audit Proof & Exports",
 ]
 PAGE_ALIASES = {
     "Vendors": "Vendors",
-    "Vendor Follow-up": "Vendors",
-    "Follow-up": "Follow-up",
-    "Audit Proof & Exports": "Audit / Working Paper",
-    "Audit / Working Paper": "Audit / Working Paper",
+    "Follow-up": "Vendor Follow-up",
+    "Audit / Working Paper": "Audit Proof & Exports",
+    "Audit Proof & Exports": "Audit Proof & Exports",
+}
+DEMO_FILING_PERIOD = "2025-11"
+DEMO_FILES = {
+    "PR": "demo_purchase_register.csv",
+    "GSTR2B": "demo_gstr2b.csv",
 }
 STATUS_LABELS = {
     "MATCHED": "Matched",
@@ -191,7 +195,7 @@ def initialize_session():
         elif st.session_state.investigation_run_id != active_run_id:
             clear_investigation_state(active_run_id)
     st.session_state.nav_page = PAGE_ALIASES.get(st.session_state.nav_page, st.session_state.nav_page)
-    if st.session_state.nav_page not in PAGES:
+    if st.session_state.nav_page not in PAGES + ["Upload your own files"]:
         st.session_state.nav_page = "Overview"
 
 
@@ -456,6 +460,7 @@ def build_vendor_summary(records, analysis):
         details = record.get("record_details", {})
         gstin = details.get("gstin") or "GSTIN missing"
         row = grouped.setdefault(gstin, {
+            "Vendor": details.get("vendor_name") or gstin,
             "Vendor GSTIN": gstin,
             "Exceptions": 0,
             "Tax difference amount": Decimal("0"),
@@ -502,6 +507,7 @@ def build_row_view(records):
         errors = details.get("validation_errors") or []
         warnings = details.get("validation_warnings") or []
         rows.append({
+            "Vendor": details.get("vendor_name") or details.get("gstin") or "Supplier not identified",
             "Source": "Purchase Register" if record.get("source_type") == "PR" else "GSTR-2B",
             "Status": status_label(record.get("primary_bucket")),
             "Invoice No.": details.get("invoice_number") or "Missing",
@@ -528,6 +534,7 @@ def build_row_view(records):
 def build_source_evidence(record, matching):
     details = record.get("record_details", {}) or {}
     evidence = {
+        "Vendor": details.get("vendor_name") or details.get("gstin") or "Supplier not identified",
         "Invoice No.": details.get("invoice_number") or "Missing",
         "Supplier GSTIN": details.get("gstin") or "Missing",
         "Invoice Date": details.get("invoice_date") or "Missing",
@@ -547,6 +554,7 @@ def build_source_evidence(record, matching):
             gstr_metadata = gstr.get("_metadata", {})
             if gstr_metadata.get("internal_id") == matched_row_id:
                 evidence["GSTR-2B Invoice No."] = gstr.get("invoice_number") or "Missing"
+                evidence["GSTR-2B Vendor"] = gstr.get("vendor_name") or gstr.get("gstin") or "Supplier not identified"
                 evidence["GSTR-2B GSTIN"] = gstr.get("gstin") or "Missing"
                 evidence["GSTR-2B Invoice Date"] = gstr.get("invoice_date") or "Missing"
                 evidence["GSTR-2B Taxable Value"] = gstr.get("taxable_value")
@@ -564,11 +572,12 @@ def display_records(frame, *, height=440):
         st.info("No records match this view.")
         return
     columns = [
-        "Status", "Invoice No.", "Supplier GSTIN", "Invoice Date",
+        "Status", "Vendor", "Invoice No.", "Supplier GSTIN", "Invoice Date",
         "Taxable Value", "CGST", "SGST", "IGST", "Issue", "Action",
     ]
     widths = {
         "Status": "small",
+        "Vendor": "medium",
         "Invoice No.": "small",
         "Supplier GSTIN": "medium",
         "Invoice Date": "small",
@@ -706,7 +715,7 @@ def render_record_detail(view, matching=None, records=None):
     if view.empty:
         return
     labels = [
-        f"{row['Invoice No.']} · {row['Supplier GSTIN']} · {row['Status']}"
+        f"{row['Vendor']} · {row['Invoice No.']} · {row['Supplier GSTIN']} · {row['Status']}"
         for _, row in view.iterrows()
     ]
     selected = st.selectbox("Open a record", range(len(labels)), format_func=lambda index: labels[index])
@@ -714,31 +723,69 @@ def render_record_detail(view, matching=None, records=None):
     with st.container(border=True):
         st.subheader(f"Invoice {row['Invoice No.']}")
         st.caption(f"{row['Status']} · {row['Source']}")
-        detail_cols = st.columns(3)
-        detail_cols[0].markdown(f"**Supplier GSTIN**  \n{row['Supplier GSTIN']}")
-        detail_cols[1].markdown(f"**Invoice date**  \n{row['Invoice Date']}")
-        detail_cols[2].markdown(f"**Taxable value**  \n{format_currency(row['Taxable Value'])}")
+        detail_cols = st.columns(4)
+        detail_cols[0].markdown(f"**Vendor**  \n{row['Vendor']}")
+        detail_cols[1].markdown(f"**Supplier GSTIN**  \n{row['Supplier GSTIN']}")
+        detail_cols[2].markdown(f"**Invoice date**  \n{row['Invoice Date']}")
+        detail_cols[3].markdown(f"**Taxable value**  \n{format_currency(row['Taxable Value'])}")
         tax_cols = st.columns(3)
         for column, label in zip(tax_cols, ("CGST", "SGST", "IGST")):
             column.markdown(f"**{label}**  \n{format_currency(row[label])}")
         st.markdown(f"**Issue**  \n{row['Issue']}")
         st.markdown(f"**Recommended action**  \n{row['Action']}")
-        with st.expander("Technical Details"):
-            technical = {
-                "Record ID": row["Technical · Record ID"],
-                "Source file": row["Technical · File"],
-                "Source row": row["Technical · Row"],
-                "Validation notes": row["Technical · Validation"],
-            }
-            st.json({key: value for key, value in technical.items() if value})
+        source_record = None
         if records and matching:
             source_record = next(
                 (item for item in records if item.get("source_row_id") == row["Technical · Record ID"]),
                 None,
             )
-            if source_record:
-                with st.expander("Source and matched evidence"):
-                    st.json(build_source_evidence(source_record, matching))
+        if source_record:
+            st.markdown("**Why this was classified this way**")
+            st.write(source_record.get("reason") or record_issue(source_record))
+            variance_rows = [
+                {
+                    "Amount compared": label,
+                    "Purchase Register less GSTR-2B": f"₹{as_decimal(value):+,.2f}",
+                }
+                for field, label in (
+                    ("taxable_value", "Taxable value"),
+                    ("cgst", "CGST"),
+                    ("sgst", "SGST"),
+                    ("igst", "IGST"),
+                )
+                for value in [source_record.get("variances", {}).get(field, "0")]
+                if as_decimal(value) != 0
+            ]
+            if variance_rows:
+                st.markdown("**Differences identified**")
+                st.dataframe(pd.DataFrame(variance_rows), use_container_width=True, hide_index=True)
+            timing_info = source_record.get("timing_info") or {}
+            if timing_info.get("days_difference") is not None:
+                st.caption(f"Invoice dates differ by {abs(timing_info['days_difference'])} day(s).")
+        with st.expander("Source file and row"):
+            technical = {
+                "Source file": row["Technical · File"],
+                "Source row": row["Technical · Row"],
+                "Validation notes": row["Technical · Validation"],
+            }
+            st.json({key: value for key, value in technical.items() if value})
+        if source_record:
+            with st.expander("Source records and matching evidence"):
+                evidence = build_source_evidence(source_record, matching)
+                evidence.pop("Matched Source Row", None)
+                st.dataframe(
+                    pd.DataFrame([
+                        {"Evidence detail": label, "Value": str(value)}
+                        for label, value in evidence.items()
+                        if value is not None and value != ""
+                    ]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+                if source_record.get("matched_row_id"):
+                    st.caption("A related GSTR-2B record is included above when a match was found.")
+                elif source_record.get("source_type") == "PR":
+                    st.info("No corresponding GSTR-2B record was found for this Purchase Register invoice.")
 
 
 def create_csv(records, run_id, document_types):
@@ -848,6 +895,130 @@ def accounting_check(matching, pr_count, gstr_count):
     return {"input_records": expected, "accounted_records": accounted}
 
 
+def load_demo_inputs():
+    demo_directory = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_data")
+    normalizer = GSTNormalizer()
+    records = {}
+    input_files = {}
+    for source_type, filename in DEMO_FILES.items():
+        filepath = os.path.join(demo_directory, filename)
+        reader = GSTIngestionReader(filepath=filepath, source_type=source_type)
+        raw_records = reader.load_and_validate()
+        if reader.errors:
+            label = "Purchase Register" if source_type == "PR" else "GSTR-2B"
+            raise ValueError(
+                f"The bundled sample {label} could not be validated: {'; '.join(reader.errors)}"
+            )
+        normalized_records = normalizer.normalize_records(raw_records)
+        supplier_names = pd.read_csv(filepath, dtype=str).get("Supplier Name")
+        if supplier_names is not None:
+            for record, supplier_name in zip(normalized_records, supplier_names):
+                record["vendor_name"] = supplier_name
+        records[source_type] = normalized_records
+        with open(filepath, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        input_files[source_type] = {
+            "filename": filename,
+            "sha256": digest,
+            "row_count": len(records[source_type]),
+        }
+    return records, input_files
+
+
+def build_reconciliation_state(pr_records, gstr_records, progress=None):
+    if progress:
+        progress.write("✓ Reading and validating source records")
+        progress.write("✓ Normalising GSTIN, invoice numbers, dates and tax values")
+    matching_engine = MatchingEngine()
+    matching = matching_engine.match_records(pr_records, gstr_records)
+    if progress:
+        progress.write("✓ Matching invoices and checking differences")
+    reconciliation = ReconEngine().reconcile(pr_records, gstr_records, matching)
+    accounting = accounting_check(matching, len(pr_records), len(gstr_records))
+    if progress:
+        progress.write("✓ Checking duplicates, timing and special review cases")
+    analysis = SpecialCasesEngine().analyze_special_cases(
+        reconciliation["reconciled_records"],
+        pr_records,
+        gstr_records,
+    )
+    if progress:
+        progress.write("✓ Preparing summary, exceptions and audit evidence")
+    return {
+        "pr_records": pr_records,
+        "gstr_records": gstr_records,
+        "matching": matching,
+        "result": reconciliation,
+        "analysis": analysis,
+        "accounting": accounting,
+        "tolerance_info": matching_engine.get_tolerance_info(),
+    }
+
+
+def store_reconciliation(state, input_files, client_identifier, filing_period, demo_mode=False):
+    st.session_state.reconciliation = state
+    st.session_state.run_context = {
+        "client_identifier": client_identifier,
+        "filing_period": filing_period,
+        "processed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "input_files": input_files,
+        "demo_mode": demo_mode,
+    }
+    clear_investigation_state(state["result"]["run_metadata"]["run_id"])
+    st.session_state.processing_status = "Reconciliation completed"
+
+
+def render_demo_landing():
+    st.title("GST Reconciliation & Audit Workflow System")
+    st.subheader("Interactive Demonstration")
+    st.write(
+        "Explore the complete GSTR-2B vs Purchase Register reconciliation workflow "
+        "using prepared sample data. No upload required."
+    )
+    demo_col, upload_col = st.columns([1.25, 1])
+    with demo_col:
+        if st.button(
+            "TRY SAMPLE RECONCILIATION",
+            key="try_sample_reconciliation",
+            type="primary",
+            use_container_width=True,
+        ):
+            st.session_state.processing_status = "Processing"
+            try:
+                with st.status("Running the sample reconciliation", expanded=True) as progress:
+                    sample_records, input_files = load_demo_inputs()
+                    progress.write("✓ Loaded and validated synthetic sample files")
+                    state = build_reconciliation_state(
+                        sample_records["PR"],
+                        sample_records["GSTR2B"],
+                        progress,
+                    )
+                    store_reconciliation(
+                        state,
+                        input_files,
+                        "",
+                        DEMO_FILING_PERIOD,
+                        demo_mode=True,
+                    )
+                    progress.update(label="Reconciliation complete", state="complete")
+                st.rerun()
+            except Exception as exc:
+                st.session_state.processing_status = "Processing failed"
+                LOGGER.exception("Sample reconciliation failed")
+                st.error("The sample reconciliation could not be completed.")
+                with st.expander("Technical details"):
+                    st.code(f"{type(exc).__name__}: {exc}")
+    with upload_col:
+        st.button(
+            "UPLOAD YOUR OWN FILES",
+            key="open_upload_files",
+            on_click=select_page,
+            args=("Upload your own files",),
+            use_container_width=True,
+        )
+    st.caption("Demo uses synthetic/sample data only. No client information is required.")
+
+
 def render_header(has_results):
     left, right = st.columns([5, 1])
     with left:
@@ -857,7 +1028,11 @@ def render_header(has_results):
             unsafe_allow_html=True,
         )
         context = st.session_state.get("run_context") or {}
-        client = context.get("client_identifier") or st.session_state.client_identifier
+        client = (
+            ""
+            if context.get("demo_mode")
+            else context.get("client_identifier") or st.session_state.client_identifier
+        )
         period = context.get("filing_period") or st.session_state.filing_period
         processed = context.get("processed_at")
         if has_results:
@@ -974,45 +1149,21 @@ def render_upload_screen():
             with st.status("Reconciling Purchase Register vs GSTR-2B", expanded=True) as progress:
                 pr_records = st.session_state.uploads["PR"]["records"]
                 gstr_records = st.session_state.uploads["GSTR2B"]["records"]
-                progress.write("✓ Reading and validating uploaded files")
-                matching_engine = MatchingEngine()
-                progress.write("✓ Normalising GSTIN, invoice numbers, dates and tax values")
-                matching = matching_engine.match_records(pr_records, gstr_records)
-                progress.write("✓ Matching invoices and checking differences")
-                reconciliation = ReconEngine().reconcile(pr_records, gstr_records, matching)
-                accounting = accounting_check(matching, len(pr_records), len(gstr_records))
-                progress.write("✓ Checking duplicates, timing and special review cases")
-                analysis = SpecialCasesEngine().analyze_special_cases(
-                    reconciliation["reconciled_records"],
-                    pr_records,
-                    gstr_records,
+                state = build_reconciliation_state(pr_records, gstr_records, progress)
+                input_files = {
+                    source: {
+                        "filename": upload["filename"],
+                        "sha256": upload["sha256"],
+                        "row_count": upload["row_count"],
+                    }
+                    for source, upload in st.session_state.uploads.items()
+                }
+                store_reconciliation(
+                    state,
+                    input_files,
+                    st.session_state.client_identifier.strip(),
+                    st.session_state.filing_period.strip(),
                 )
-                progress.write("✓ Preparing summary, exceptions and audit evidence")
-                processed_at = datetime.now().astimezone().isoformat(timespec="seconds")
-                st.session_state.reconciliation = {
-                    "pr_records": pr_records,
-                    "gstr_records": gstr_records,
-                    "matching": matching,
-                    "result": reconciliation,
-                    "analysis": analysis,
-                    "accounting": accounting,
-                    "tolerance_info": matching_engine.get_tolerance_info(),
-                }
-                st.session_state.run_context = {
-                    "client_identifier": st.session_state.client_identifier.strip(),
-                    "filing_period": st.session_state.filing_period.strip(),
-                    "processed_at": processed_at,
-                    "input_files": {
-                        source: {
-                            "filename": upload["filename"],
-                            "sha256": upload["sha256"],
-                            "row_count": upload["row_count"],
-                        }
-                        for source, upload in st.session_state.uploads.items()
-                    },
-                }
-                clear_investigation_state(reconciliation["run_metadata"]["run_id"])
-                st.session_state.processing_status = "Reconciliation completed"
                 progress.update(label="Reconciliation complete", state="complete")
                 st.rerun()
         except Exception as exc:
@@ -1042,18 +1193,37 @@ def render_dashboard(state):
     tax_difference_amount = deterministic_tax_difference_amount(records)
 
     st.subheader("Reconciliation overview")
-    metric_values = [
-        ("Records received", total_inputs),
-        ("Matched", distribution.get("MATCHED", 0)),
-        ("Needs attention", needs_attention),
-        ("Tax differences", len(exception_summary["Tax differences"])),
-        ("Missing in GSTR-2B", no_match_pr),
-        ("Missing in Purchase Register", no_match_gstr),
-    ]
-    for row_start in (0, 3):
-        metric_cols = st.columns(3)
-        for column, (label, value) in zip(metric_cols, metric_values[row_start:row_start + 3]):
-            column.metric(label, f"{value:,}")
+    if st.session_state.run_context.get("demo_mode"):
+        timing_count = sum(1 for row in records if row["primary_bucket"] == "TIMING_DIFFERENCE")
+        metric_values = [
+            ("Total records", total_inputs),
+            ("Matched", matched_pairs),
+            ("Needs attention", needs_attention),
+            ("Missing in GSTR-2B", no_match_pr),
+            ("Missing in Purchase Register", no_match_gstr),
+            ("Amount differences", format_currency(tax_difference_amount)),
+            ("Duplicate flags", len(state["analysis"]["duplicates"])),
+            ("Timing / special cases", f"{timing_count} / {len(state['analysis']['special_routing'])}"),
+        ]
+        st.success("Sample reconciliation completed")
+        st.caption("The summary below is generated from the reconciliation run shown in the other workspaces.")
+        metric_rows = (metric_values[:4], metric_values[4:])
+        metric_columns = 4
+    else:
+        metric_values = [
+            ("Records received", total_inputs),
+            ("Matched", distribution.get("MATCHED", 0)),
+            ("Needs attention", needs_attention),
+            ("Tax differences", len(exception_summary["Tax differences"])),
+            ("Missing in GSTR-2B", no_match_pr),
+            ("Missing in Purchase Register", no_match_gstr),
+        ]
+        metric_rows = (metric_values[:3], metric_values[3:])
+        metric_columns = 3
+    for metric_row in metric_rows:
+        metric_cols = st.columns(metric_columns)
+        for column, (label, value) in zip(metric_cols, metric_row):
+            column.metric(label, f"{value:,}" if isinstance(value, int) else value)
 
     accounted = state["accounting"]
     if accounted["accounted_records"] == accounted["input_records"]:
@@ -1136,6 +1306,13 @@ def render_dashboard(state):
     display_records(priority, height=360)
     if len(view) > len(priority):
         st.caption("Review the full reconciliation list for all records and matched invoices.")
+    if st.session_state.run_context.get("demo_mode"):
+        st.subheader("Explore the complete workflow")
+        st.caption(
+            "DATA → RECONCILIATION → EXCEPTIONS → INVESTIGATE EVIDENCE → PRIORITIZE "
+            "→ VENDOR FOLLOW-UP → AUDIT PROOF / EXPORT"
+        )
+        st.caption("Use the workspace navigation to explore each step.")
 
 
 def render_reconciliation(state):
@@ -1571,6 +1748,23 @@ def render_exceptions(state):
         if special_rows:
             st.subheader("Additional review flags")
             display_analysis_records(special_rows)
+    duplicate_ids = {
+        row_id
+        for duplicate in analysis["duplicates"]
+        for row_id in (duplicate.get("source_row_id"), duplicate.get("candidate_row_id"))
+        if row_id
+    }
+    review_records = [
+        record for record in records
+        if record.get("primary_bucket") != "MATCHED"
+        or record.get("source_row_id") in duplicate_ids
+    ]
+    st.subheader("Open an exception")
+    st.caption("Select an item to review its source record, matching evidence and suggested next step.")
+    if review_records:
+        render_record_detail(build_row_view(review_records), state["matching"], records)
+    else:
+        st.info("No exceptions or special review cases were identified.")
     render_investigation_panel(state)
 
 
@@ -1691,6 +1885,7 @@ def render_vendors(state):
     table_rows = []
     for row in vendor_rows:
         table_rows.append({
+            "Vendor": row["Vendor"],
             "Vendor GSTIN": row["Vendor GSTIN"],
             "Exceptions": row["Exceptions"],
             "Tax difference amount": format_currency(row["Tax difference amount"]),
@@ -1704,7 +1899,7 @@ def render_vendors(state):
         [row["Vendor GSTIN"] for row in vendor_rows],
     )
     selected = next(row for row in vendor_rows if row["Vendor GSTIN"] == selected_gstin)
-    st.subheader(f"Vendor {selected_gstin}")
+    st.subheader(f"{selected['Vendor']} · {selected_gstin}")
     metric_cols = st.columns(4)
     metric_cols[0].metric("Exceptions", selected["Exceptions"])
     metric_cols[1].metric("Missing invoices", selected["Missing invoice count"])
@@ -1726,7 +1921,8 @@ def render_followups(state):
     for gstin, followup_records in grouped.items():
         total_amount = sum((record_gross_value(row) for row in followup_records), Decimal("0"))
         with st.container(border=True):
-            st.markdown(f"**Supplier GSTIN**  \n{gstin}")
+            vendor_name = followup_records[0]["record_details"].get("vendor_name") or "Vendor"
+            st.markdown(f"**{vendor_name}**  \nSupplier GSTIN: {gstin}")
             c1, c2 = st.columns(2)
             c1.metric("Invoices for follow-up", len(followup_records))
             c2.metric("Purchase Register value", format_currency(total_amount))
@@ -1912,7 +2108,7 @@ def render_exports(state):
 initialize_session()
 
 has_results = st.session_state.reconciliation is not None
-page_options = PAGES if has_results else ["Overview"]
+page_options = PAGES if has_results else ["Overview", "Upload your own files"]
 if st.session_state.nav_page not in page_options:
     st.session_state.nav_page = "Overview"
 
@@ -1926,10 +2122,14 @@ if has_results:
     )
 page = st.sidebar.radio("Workspace", page_options, key="nav_page")
 
-render_header(has_results)
+if has_results or page != "Overview":
+    render_header(has_results)
 
 if not has_results:
-    render_upload_screen()
+    if page == "Overview":
+        render_demo_landing()
+    else:
+        render_upload_screen()
 else:
     state = st.session_state.reconciliation
     if page == "Overview":
@@ -1944,7 +2144,7 @@ else:
         render_special_cases(state)
     elif page == "Timing & Period":
         render_period_timing(state)
-    elif page == "Follow-up" or page == "Vendor Follow-up":
+    elif page == "Vendor Follow-up" or page == "Follow-up":
         render_followups(state)
-    elif page == "Audit / Working Paper" or page == "Audit Proof & Exports":
+    elif page == "Audit Proof & Exports" or page == "Audit / Working Paper":
         render_exports(state)

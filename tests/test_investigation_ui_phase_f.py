@@ -27,6 +27,7 @@ class TestInvestigationUIPhaseF(unittest.TestCase):
     def test_existing_run_has_opt_in_investigation_and_reset_clears_audit_state(self):
         app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=30).run()
         try:
+            app.radio(key="nav_page").set_value("Upload your own files").run()
             purchase_register = (PROJECT_ROOT / "test_data" / "fail_pr_recon.csv").read_bytes()
             gstr2b = (PROJECT_ROOT / "test_data" / "clean_gstr2b.csv").read_bytes()
             app.file_uploader[0].set_value(
@@ -80,6 +81,7 @@ class TestInvestigationUIPhaseF(unittest.TestCase):
     def test_mock_investigation_result_and_human_review_render_without_ai_network(self):
         app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=30).run()
         try:
+            app.radio(key="nav_page").set_value("Upload your own files").run()
             purchase_register = (PROJECT_ROOT / "test_data" / "fail_pr_recon.csv").read_bytes()
             gstr2b = (PROJECT_ROOT / "test_data" / "clean_gstr2b.csv").read_bytes()
             app.file_uploader[0].set_value(
@@ -119,7 +121,7 @@ class TestInvestigationUIPhaseF(unittest.TestCase):
                 app.session_state.investigation_events[-1].event_type,
             )
             self.assertFalse(app.exception)
-            app.radio(key="nav_page").set_value("Audit / Working Paper").run()
+            app.radio(key="nav_page").set_value("Audit Proof & Exports").run()
             self.assertFalse(app.exception)
             self.assertTrue(any(
                 button.label == "Download Investigation Audit"
